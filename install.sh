@@ -6,9 +6,10 @@ set -eu
 GH_STABLE_VERSION="2.62.0"
 OWNER="dinner3000"
 STRATEGY_REPO="AshareDashuStrategy"
+GH_BIN=""
 
 log() {
-  printf '[installer] %s\n' "$1"
+  printf '[installer] %s\n' "$1" >&2
 }
 
 fail() {
@@ -64,7 +65,7 @@ find_gh() {
 ensure_gh() {
   EXISTING_GH="$(find_gh 2>/dev/null || true)"
   if [ -n "$EXISTING_GH" ]; then
-    printf '%s\n' "$EXISTING_GH"
+    GH_BIN="$EXISTING_GH"
     return 0
   fi
 
@@ -93,14 +94,14 @@ ensure_gh() {
   if [ "$OS_NAME" = "macOS" ]; then
     PKG_NAME="gh_${GH_STABLE_VERSION}_macOS_${ARCH_NAME}.zip"
     URL="https://github.com/cli/cli/releases/download/v${GH_STABLE_VERSION}/${PKG_NAME}"
-    log "未检测到 gh，正在自动从 GitHub Releases 下载 $PKG_NAME…"
+    log "未检测到 gh，正在自动从 GitHub Releases 下载 ${PKG_NAME}..."
     curl -fsSL "$URL" -o "$TMP_DIR/$PKG_NAME" || fail "DOWNLOAD_FAILED" "下载 gh 失败，请检查网络。"
     unzip -q -o "$TMP_DIR/$PKG_NAME" -d "$TMP_DIR"
     EXTRACTED_BIN="$(find "$TMP_DIR" -type f -name gh -perm +111 2>/dev/null || find "$TMP_DIR" -type f -name gh)"
   else
     PKG_NAME="gh_${GH_STABLE_VERSION}_linux_${ARCH_NAME}.tar.gz"
     URL="https://github.com/cli/cli/releases/download/v${GH_STABLE_VERSION}/${PKG_NAME}"
-    log "未检测到 gh，正在自动从 GitHub Releases 下载 $PKG_NAME…"
+    log "未检测到 gh，正在自动从 GitHub Releases 下载 ${PKG_NAME}..."
     curl -fsSL "$URL" -o "$TMP_DIR/$PKG_NAME" || fail "DOWNLOAD_FAILED" "下载 gh 失败，请检查网络。"
     tar -xzf "$TMP_DIR/$PKG_NAME" -C "$TMP_DIR"
     EXTRACTED_BIN="$(find "$TMP_DIR" -type f -name gh -perm +111 2>/dev/null || find "$TMP_DIR" -type f -name gh)"
@@ -116,13 +117,17 @@ ensure_gh() {
   trap - EXIT INT TERM
 
   log "gh 已成功自动安装至 $DEST_GH"
-  printf '%s\n' "$DEST_GH"
+  GH_BIN="$DEST_GH"
+  return 0
 }
 
 # 4. 确保 GitHub 账号已登录并完成 Git 凭据集成
 ensure_gh_authenticated() {
-  GH_BIN="$1"
-  NON_INTERACTIVE="$2"
+  NON_INTERACTIVE="$1"
+
+  if [ -z "$GH_BIN" ] || [ ! -x "$GH_BIN" ]; then
+    fail "GH_NOT_FOUND" "未找到可执行的 GitHub CLI (gh)。"
+  fi
 
   if "$GH_BIN" auth status --hostname github.com >/dev/null 2>&1; then
     USER_INFO="$("$GH_BIN" auth status --hostname github.com 2>&1 | grep -E 'account|Logged in' | head -n 1 | sed 's/^[ \t]*//' || true)"
@@ -158,7 +163,6 @@ ensure_gh_authenticated() {
 
 # 5. 预检主仓库访问权限
 verify_main_repo_access() {
-  GH_BIN="$1"
   log "预检私有仓库访问权限（$OWNER/$STRATEGY_REPO）…"
   if ! "$GH_BIN" api "repos/$OWNER/$STRATEGY_REPO" --silent >/dev/null 2>&1; then
     fail "REPO_ACCESS_DENIED" "当前登录的 GitHub 账号无权访问私有仓库 $OWNER/$STRATEGY_REPO。\n请联系项目 Owner（$OWNER）将你的 GitHub 账号添加为协作者（Collaborator）后再重试。"
@@ -217,16 +221,16 @@ main() {
   mkdir -p "$PROJECT_DIR"
   PROJECT_DIR="$(CDPATH= cd -- "$PROJECT_DIR" && pwd)"
 
-  # 获取/安装 gh 并完成认证
-  GH_BIN="$(ensure_gh)"
+  # 获取/安装 gh
+  ensure_gh
   GH_DIR="$(dirname "$GH_BIN")"
   case ":$PATH:" in
     *:"$GH_DIR":*) ;;
     *) PATH="$GH_DIR:$PATH"; export PATH ;;
   esac
 
-  ensure_gh_authenticated "$GH_BIN" "$NON_INTERACTIVE"
-  verify_main_repo_access "$GH_BIN"
+  ensure_gh_authenticated "$NON_INTERACTIVE"
+  verify_main_repo_access
 
   TARGET_REPO_DIR="$PROJECT_DIR/$STRATEGY_REPO"
   if [ -d "$TARGET_REPO_DIR" ]; then
