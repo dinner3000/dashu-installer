@@ -94,14 +94,14 @@ ensure_gh() {
   if [ "${OS_NAME}" = "macOS" ]; then
     PKG_NAME="gh_${GH_STABLE_VERSION}_macOS_${ARCH_NAME}.zip"
     URL="https://github.com/cli/cli/releases/download/v${GH_STABLE_VERSION}/${PKG_NAME}"
-    log "未检测到 gh，正在自动从 GitHub Releases 下载 ${PKG_NAME}..."
+    log "未检测到 gh，正在自动从 GitHub Releases 下载 ${PKG_NAME}…"
     curl -fsSL "${URL}" -o "${TMP_DIR}/${PKG_NAME}" || fail "DOWNLOAD_FAILED" "下载 gh 失败，请检查网络。"
     unzip -q -o "${TMP_DIR}/${PKG_NAME}" -d "${TMP_DIR}"
     EXTRACTED_BIN="$(find "${TMP_DIR}" -type f -name gh -perm +111 2>/dev/null || find "${TMP_DIR}" -type f -name gh)"
   else
     PKG_NAME="gh_${GH_STABLE_VERSION}_linux_${ARCH_NAME}.tar.gz"
     URL="https://github.com/cli/cli/releases/download/v${GH_STABLE_VERSION}/${PKG_NAME}"
-    log "未检测到 gh，正在自动从 GitHub Releases 下载 ${PKG_NAME}..."
+    log "未检测到 gh，正在自动从 GitHub Releases 下载 ${PKG_NAME}…"
     curl -fsSL "${URL}" -o "${TMP_DIR}/${PKG_NAME}" || fail "DOWNLOAD_FAILED" "下载 gh 失败，请检查网络。"
     tar -xzf "${TMP_DIR}/${PKG_NAME}" -C "${TMP_DIR}"
     EXTRACTED_BIN="$(find "${TMP_DIR}" -type f -name gh -perm +111 2>/dev/null || find "${TMP_DIR}" -type f -name gh)"
@@ -131,7 +131,7 @@ ensure_gh_authenticated() {
 
   if "${GH_BIN}" auth status --hostname github.com >/dev/null 2>&1; then
     USER_INFO="$("${GH_BIN}" auth status --hostname github.com 2>&1 | grep -E 'account|Logged in' | head -n 1 | sed 's/^[ \t]*//' || true)"
-    log "GitHub 认证状态：有效 (${USER_INFO:-github.com})"
+    log "GitHub 认证状态：有效（${USER_INFO:-github.com}）"
   else
     if [ "${NON_INTERACTIVE}" = "true" ]; then
       fail "AUTH_REQUIRED" "未检测到 GitHub 登录状态。请先在终端运行 'gh auth login' 登录你的 GitHub 账号后再试。"
@@ -158,7 +158,7 @@ ensure_gh_authenticated() {
         ;;
     esac
 
-    log "正在启动 GitHub 网页授权登录（请在浏览器中完成确认）..."
+    log "正在启动 GitHub 网页授权登录（请在浏览器中完成确认）…"
     "${GH_BIN}" auth login --hostname github.com --git-protocol https --web < /dev/tty || fail "AUTH_FAILED" "GitHub 登录认证未完成，请重试。"
   fi
 
@@ -168,7 +168,7 @@ ensure_gh_authenticated() {
 
 # 5. 预检主仓库访问权限
 verify_main_repo_access() {
-  log "预检私有仓库访问权限 (${OWNER}/${STRATEGY_REPO})..."
+  log "预检私有仓库访问权限（${OWNER}/${STRATEGY_REPO}）…"
   if ! "${GH_BIN}" api "repos/${OWNER}/${STRATEGY_REPO}" --silent >/dev/null 2>&1; then
     fail "REPO_ACCESS_DENIED" "当前登录的 GitHub 账号无权访问私有仓库 ${OWNER}/${STRATEGY_REPO}。请联系项目 Owner (${OWNER}) 将你的 GitHub 账号添加为协作者后再重试。"
   fi
@@ -249,7 +249,7 @@ main() {
     "${GH_BIN}" repo clone "${OWNER}/${STRATEGY_REPO}" "${TARGET_REPO_DIR}" || fail "CLONE_FAILED" "克隆主仓库失败。"
   fi
 
-  log "移交执行主仓库安装脚本..."
+  log "移交执行主仓库安装脚本…"
   cd "${TARGET_REPO_DIR}"
   if (: > /dev/tty) 2>/dev/null; then
     exec ./install.sh "$@" < /dev/tty
