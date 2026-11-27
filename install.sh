@@ -133,12 +133,13 @@ ensure_gh_authenticated() {
     USER_INFO="$("$GH_BIN" auth status --hostname github.com 2>&1 | grep -E 'account|Logged in' | head -n 1 | sed 's/^[ \t]*//' || true)"
     log "GitHub 认证状态：有效（${USER_INFO:-github.com}）"
   else
-    if [ "$NON_INTERACTIVE" = "true" ]; then
-      fail "AUTH_REQUIRED" "未检测到 GitHub 登录状态。请先在终端运行 'gh auth login' 登录你的 GitHub 账号后再试。"
+    HAS_TTY=false
+    if (: > /dev/tty) 2>/dev/null; then
+      HAS_TTY=true
     fi
 
-    if [ ! -r /dev/tty ]; then
-      fail "TTY_REQUIRED" "当前运行环境无可用控制台终端（/dev/tty），无法进行交互式授权。请先在本地终端执行 'gh auth login' 后重试。"
+    if [ "$NON_INTERACTIVE" = "true" ] || [ "$HAS_TTY" != "true" ]; then
+      fail "AUTH_REQUIRED" "未检测到 GitHub 登录状态（或当前环境无交互终端）。请先在终端运行 'gh auth login' 登录你的 GitHub 账号后再试。"
     fi
 
     printf '\n检测到尚未登录 GitHub 账号。\n' > /dev/tty
@@ -246,7 +247,7 @@ main() {
 
   log "移交执行主仓库安装脚本…"
   cd "$TARGET_REPO_DIR"
-  if [ -r /dev/tty ]; then
+  if (: > /dev/tty) 2>/dev/null; then
     exec ./install.sh "$@" < /dev/tty
   else
     exec ./install.sh "$@"
