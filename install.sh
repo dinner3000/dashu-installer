@@ -33,17 +33,18 @@ check_prerequisites() {
       ;;
   esac
 
-  command -v curl >/dev/null 2>&1 || fail "CURL_MISSING" "未检测到 curl 命令，请先安装 curl 后重试。"
+  if [ -z "${BUNDLE_FILE}" ]; then
+    command -v curl >/dev/null 2>&1 || fail "CURL_MISSING" "未检测到 curl 命令，请先安装 curl 后重试。"
+  fi
   command -v tar >/dev/null 2>&1 || fail "TAR_MISSING" "未检测到 tar 命令，请先安装 tar 后重试。"
 }
 
 main() {
-  check_prerequisites
-
   TARGET_DIR="${DEFAULT_TARGET_DIR}"
   VERSION=""
+  BUNDLE_FILE=""
 
-  # 解析过滤参数，提取 --dir / --version，其余透传
+  # 解析过滤参数，提取 --dir / --version / --bundle，其余透传
   n=$#
   while [ $n -gt 0 ]; do
     arg="$1"
@@ -68,37 +69,62 @@ main() {
       --version=*)
         VERSION="${arg#*=}"
         ;;
+      --bundle)
+        [ $n -gt 0 ] || fail "ARG_MISSING" "--bundle 缺少安装包路径参数"
+        BUNDLE_FILE="$1"
+        shift
+        n=$((n - 1))
+        ;;
+      --bundle=*)
+        BUNDLE_FILE="${arg#*=}"
+        ;;
       *)
         set -- "$@" "${arg}"
         ;;
     esac
   done
 
+  if [ -n "${BUNDLE_FILE}" ] && [ -n "${VERSION}" ]; then
+    fail "ARG_CONFLICT" "--bundle 与 --version 不能同时指定。"
+  fi
+
+  if [ -n "${BUNDLE_FILE}" ]; then
+    [ -f "${BUNDLE_FILE}" ] || fail "BUNDLE_NOT_FOUND" "本地发行包文件不存在: ${BUNDLE_FILE}"
+    BUNDLE_FILE="$(CDPATH= cd -- "$(dirname -- "${BUNDLE_FILE}")" && pwd)/$(basename -- "${BUNDLE_FILE}")"
+  fi
+
+  check_prerequisites
+
   mkdir -p "${TARGET_DIR}"
   TARGET_DIR="$(CDPATH= cd -- "${TARGET_DIR}" && pwd)"
 
-  TMP_DIR="$(mktemp -d 2>/dev/null || mktemp -d -t 'dashu-bundle')"
-  trap 'rm -rf "${TMP_DIR}"' EXIT INT TERM
-
-  if [ -n "${VERSION}" ]; then
-    BUNDLE_URL="https://github.com/${REPO}/releases/download/${VERSION}/dashu-${VERSION}.tar.gz"
-    ARCHIVE_FILE="${TMP_DIR}/dashu-${VERSION}.tar.gz"
-    log "正在下载 Dashu 发行包 (${VERSION})…"
+  if [ -n "${BUNDLE_FILE}" ]; then
+    log "正在从本地发行包解包至 ${TARGET_DIR} (${BUNDLE_FILE})…"
+    tar -xzf "${BUNDLE_FILE}" -C "${TARGET_DIR}"
   else
-    BUNDLE_URL="https://github.com/${REPO}/releases/latest/download/dashu-latest.tar.gz"
-    ARCHIVE_FILE="${TMP_DIR}/dashu-latest.tar.gz"
-    log "正在下载最新版 Dashu 发行包…"
+    TMP_DIR="$(mktemp -d 2>/dev/null || mktemp -d -t 'dashu-bundle')"
+    trap 'rm -rf "${TMP_DIR}"' EXIT INT TERM
+
+    if [ -n "${VERSION}" ]; then
+      BUNDLE_URL="https://github.com/${REPO}/releases/download/${VERSION}/dashu-${VERSION}.tar.gz"
+      ARCHIVE_FILE="${TMP_DIR}/dashu-${VERSION}.tar.gz"
+      log "正在下载 Dashu 发行包 (${VERSION})…"
+    else
+      BUNDLE_URL="https://github.com/${REPO}/releases/latest/download/dashu-latest.tar.gz"
+      ARCHIVE_FILE="${TMP_DIR}/dashu-latest.tar.gz"
+      log "正在下载最新版 Dashu 发行包…"
+    fi
+
+    if ! curl -fL "${BUNDLE_URL}" -o "${ARCHIVE_FILE}"; then
+      fail "DOWNLOAD_FAILED" "下载 Dashu 发行包失败 (${BUNDLE_URL})，请检查网络连接或版本号。"
+    fi
+
+    log "正在解包至 ${TARGET_DIR}…"
+    tar -xzf "${ARCHIVE_FILE}" -C "${TARGET_DIR}"
+
+    rm -rf "${TMP_DIR}"
+    trap - EXIT INT TERM
   fi
-
-  if ! curl -fL "${BUNDLE_URL}" -o "${ARCHIVE_FILE}"; then
-    fail "DOWNLOAD_FAILED" "下载 Dashu 发行包失败 (${BUNDLE_URL})，请检查网络连接或版本号。"
-  fi
-
-  log "正在解包至 ${TARGET_DIR}…"
-  tar -xzf "${ARCHIVE_FILE}" -C "${TARGET_DIR}"
-
-  rm -rf "${TMP_DIR}"
-  trap - EXIT INT TERM
 
   STRATEGY_DIR="${TARGET_DIR}/AshareDashuStrategy"
   if [ ! -f "${STRATEGY_DIR}/install.sh" ]; then

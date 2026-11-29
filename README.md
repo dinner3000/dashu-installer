@@ -29,6 +29,9 @@ curl -fsSL https://raw.githubusercontent.com/dinner3000/dashu-installer/main/ins
 # 指定安装特定发行包版本（默认下载 latest 稳定版）
 curl -fsSL https://raw.githubusercontent.com/dinner3000/dashu-installer/main/install.sh | sh -s -- --version v0.1.0
 
+# 从本地发行包安装（离线部署或发布前预检，跳过网络下载发行包）
+curl -fsSL https://raw.githubusercontent.com/dinner3000/dashu-installer/main/install.sh | sh -s -- --bundle /path/to/dashu-latest.tar.gz
+
 # 本地若已有 raw.zip 行情归档，直接旁路导入跳过 1.8GB 网络下载
 curl -fsSL https://raw.githubusercontent.com/dinner3000/dashu-installer/main/install.sh | sh -s -- --archive /path/to/raw.zip
 ```
