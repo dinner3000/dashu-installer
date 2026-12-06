@@ -71,6 +71,26 @@ curl -fsSL https://raw.githubusercontent.com/dinner3000/dashu-installer/main/ins
 
 ---
 
+## 三、Web 独立安装（测试/生产）
+
+Web 包独立于 CLI 包发布。`install-web.sh` 会读取 `web-release.json`，下载固定版本的 CLI 运行时，再解压 Web 代码；Web 包本身不复制四个运行时仓库。
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dinner3000/dashu-installer/main/install-web.sh | sh -s -- \
+  --dir ~/AshareDashu-web --version web-v0.2.0
+```
+
+默认版本固定为 `web-v0.2.0`，不使用 `/releases/latest`（CLI 包占用 Latest）。重复安装/回归使用本地缓存资产：
+
+```bash
+install-web.sh --dir ~/AshareDashu-web \
+  --bundle ~/dashu-release-cache/web/dashu-web-v0.2.0.tar.gz \
+  --cli-bundle ~/dashu-release-cache/cli/dashu-v0.2.0.tar.gz \
+  --skip-data
+```
+
+安装后 Web 在 `http://<host>:8080` 提供，管理员 `adminuser@dashu.com`（测试库首次 seed 后）。
+
 ## 支持平台
 
 - macOS（Apple Silicon arm64 / Intel x86_64）
