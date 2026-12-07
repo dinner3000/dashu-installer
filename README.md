@@ -89,7 +89,41 @@ install-web.sh --dir ~/AshareDashu-web \
   --skip-data
 ```
 
-安装后 Web 在 `http://<host>:8080` 提供，管理员 `adminuser@dashu.com`（测试库首次 seed 后）。
+安装后 Web 在 `http://<host>:8080` 提供服务。首次安装无活跃超级管理员时会自动生成唯一随机强密码管理员并打印在安装日志中（请登录后及时修改）；后续升级自动跳过，不会重置已有账号。
+
+### 常见安装与升级场景
+
+- **全新安装（在线拉取 Raw 并构建 Cache）**：
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/dinner3000/dashu-installer/main/install-web.sh | sh -s -- \
+    --dir ~/AshareDashu-web --version web-v0.2.3 --update-raw
+  ```
+- **全新安装（使用本地 `raw.zip` 离线导入）**：
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/dinner3000/dashu-installer/main/install-web.sh | sh -s -- \
+    --dir ~/AshareDashu-web --version web-v0.2.3 --archive /path/to/raw.zip
+  ```
+- **日常升级（保留 Web 数据 + 保留 Raw/Cache，最常用）**：
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/dinner3000/dashu-installer/main/install-web.sh | sh -s -- \
+    --dir ~/AshareDashu-web --version web-v0.2.3 --skip-data
+  ```
+- **升级并更新/重建 Raw/Cache（保留 Web 数据）**：
+  ```bash
+  # 如需彻底重做行情，先停服并执行：rm -rf ~/AshareDashu-web/AshareDashuStrategy/data/*
+  curl -fsSL https://raw.githubusercontent.com/dinner3000/dashu-installer/main/install-web.sh | sh -s -- \
+    --dir ~/AshareDashu-web --version web-v0.2.3 --update-raw
+  ```
+- **升级并重置 Web 数据（保留 Raw/Cache）**：
+  ```bash
+  cd ~/AshareDashu-web
+  docker compose -f DashuWeb/deploy/compose.release.yml down
+  cp data/tushare.token /tmp/tushare.token.bak && rm -rf data/*
+  mkdir -p data && mv /tmp/tushare.token.bak data/tushare.token && chmod 600 data/tushare.token
+  curl -fsSL https://raw.githubusercontent.com/dinner3000/dashu-installer/main/install-web.sh | sh -s -- \
+    --dir ~/AshareDashu-web --version web-v0.2.3 --skip-data
+  ```
+- **Web 数据与 Raw/Cache 全部清空重建**：停服后执行 `rm -rf ~/AshareDashu-web/data/* ~/AshareDashu-web/AshareDashuStrategy/data/*`，再按「全新安装」命令执行，并重新注入 `data/tushare.token` 与 `configs/email.credential`。
 
 ## 支持平台
 
