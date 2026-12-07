@@ -34,6 +34,7 @@ main() {
   INNER_RAW_MODE=""
   INNER_RAW_TAG=""
   INNER_ARCHIVE=""
+  INNER_ENV=""
 
   n=$#
   while [ $n -gt 0 ]; do
@@ -56,6 +57,8 @@ main() {
       --raw-tag=*) INNER_RAW_TAG="${arg#*=}" ;;
       --archive) [ $n -gt 0 ] || fail "ARG_MISSING" "--archive 缺少参数"; INNER_ARCHIVE="$1"; shift; n=$((n - 1)) ;;
       --archive=*) INNER_ARCHIVE="${arg#*=}" ;;
+      --env) [ $n -gt 0 ] || fail "ARG_MISSING" "--env 缺少参数"; INNER_ENV="$1"; shift; n=$((n - 1)) ;;
+      --env=*) INNER_ENV="${arg#*=}" ;;
       --non-interactive) ;;
       *) fail "ARG_UNSUPPORTED" "未知参数: $arg" ;;
     esac
@@ -122,6 +125,7 @@ main() {
   [ -n "$INNER_RAW_MODE" ] && set -- "$@" "$INNER_RAW_MODE"
   [ -n "$INNER_RAW_TAG" ] && set -- "$@" --raw-tag "$INNER_RAW_TAG"
   [ -n "$INNER_ARCHIVE" ] && set -- "$@" --archive "$INNER_ARCHIVE"
+  [ -n "$INNER_ENV" ] && set -- "$@" --env "$INNER_ENV"
 
   log "移交内层安装脚本…"
   cd "$TARGET_DIR"

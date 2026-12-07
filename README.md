@@ -125,6 +125,20 @@ install-web.sh --dir ~/AshareDashu-web \
   ```
 - **Web 数据与 Raw/Cache 全部清空重建**：停服后执行 `rm -rf ~/AshareDashu-web/data/* ~/AshareDashu-web/AshareDashuStrategy/data/*`，再按「全新安装」命令执行，并重新注入 `data/tushare.token` 与 `configs/email.credential`。
 
+### 生产环境 (`PROD`) 自动识别与安全护栏
+
+- **首次生产安装**可显式传 `--env PROD`（自动写入 `DASHU_ENV_NAME=PROD` 与 `DJANGO_SECURE_COOKIES=1`）：
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/dinner3000/dashu-installer/main/install-web.sh | sh -s -- \
+    --dir ~/AshareDashu-web --version web-v0.2.3 --env PROD --update-raw
+  ```
+- **已有生产环境升级**：只要 `.env` 中已设置 `DASHU_ENV_NAME=PROD`，日常升级（如 `--skip-data`）无需重复传 `--env PROD`，脚本会自动识别为 `PROD` 并保留 `DASHU_ENV_NAME=PROD`。
+- 识别为 `PROD` 后，脚本自动执行：
+  1. 阻断 `DJANGO_DEBUG=1` 与弱/默认 `DJANGO_SECRET_KEY`（长度 `< 32`）；
+  2. 对非 `DJANGO_SECURE_COOKIES=1` 或非 `https://` 的 `DASHU_PUBLIC_BASE_URL` 输出告警；
+  3. 检测到已有 `data/app.sqlite3` 时，升级前自动备份 `data/` 到 `<安装目录>/backups/pre-upgrade-<YYYYMMDD-HHMMSS>/`；
+  4. 镜像构建完成后先平滑 `docker compose stop worker web` 再 `up -d`，降低 SQLite 写锁风险。
+
 ## 支持平台
 
 - macOS（Apple Silicon arm64 / Intel x86_64）
